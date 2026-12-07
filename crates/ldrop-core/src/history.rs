@@ -51,8 +51,11 @@ impl History {
     pub fn load(path: &Path) -> Self {
         let mut entries = VecDeque::new();
         let mut lines_on_disk = 0;
+        // A write cut off by a power loss leaves no newline: the next append would join that line.
+        let mut torn = false;
         match fs::read_to_string(path) {
             Ok(text) => {
+                torn = !text.is_empty() && !text.ends_with('\n');
                 for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
                     lines_on_disk += 1;
                     match serde_json::from_str::<HistoryEntry>(line) {
@@ -66,6 +69,10 @@ impl History {
         }
         while entries.len() > HISTORY_LEN {
             entries.pop_front();
+        }
+        if torn {
+            // Makes the next push rewrite the whole file.
+            lines_on_disk = 2 * HISTORY_LEN;
         }
         History { path: path.to_owned(), entries, lines_on_disk }
     }
@@ -167,6 +174,17 @@ mod tests {
         let reloaded = History::load(&path);
         assert_eq!(reloaded.entries().len(), HISTORY_LEN);
         assert_eq!(reloaded.entries().last().unwrap().bytes_total, 3 * HISTORY_LEN as u64 - 1);
+    }
+
+    #[test]
+    fn a_torn_last_line_does_not_swallow_the_next_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.jsonl");
+        let good = serde_json::to_string(&entry(1)).unwrap();
+        fs::write(&path, format!("{good}\n{{\"direction")).unwrap();
+        History::load(&path).push(entry(2)).unwrap();
+        let totals: Vec<u64> = History::load(&path).entries().map(|e| e.bytes_total).collect();
+        assert_eq!(totals, [1, 2]);
     }
 
     #[test]
