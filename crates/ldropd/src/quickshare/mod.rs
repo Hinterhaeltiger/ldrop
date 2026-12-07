@@ -282,6 +282,11 @@ async fn follow_visibility(s: Arc<Shared>) {
             if uses(&s, Medium::Bt) {
                 qs.bt.show(&s, id, &info).await;
             }
+        } else if visible && uses(&s, Medium::Bt) {
+            // Asked again: Bluetooth may have been off the first time. A no-op when it is up.
+            if let Some(id) = qs.own_endpoint() {
+                qs.bt.show(&s, id, &EndpointInfo::visible(&s.device_name(), device_type(&s))).await;
+            }
         } else if !visible && shown {
             qs.inner().visible = None;
             qs.bt.hide().await;
