@@ -18,7 +18,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::Context;
 use futures_util::StreamExt;
-use ldrop_core::config;
 use ldrop_core::dbus::{BUS_NAME, ROOT_PATH};
 use ldrop_core::storage::remove_stale_staging;
 use zbus::fdo::{DBusProxy, ObjectManager};
@@ -170,7 +169,7 @@ async fn watch_config(s: Arc<Shared>) {
             continue;
         }
         last = now;
-        match config::load(&path) {
+        match s.paths.load_config() {
             Ok(loaded) => {
                 for w in &loaded.warnings {
                     tracing::warn!("{w}");

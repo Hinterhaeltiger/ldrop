@@ -9,6 +9,7 @@ pub mod dbus;
 pub mod history;
 pub mod hostname;
 pub mod integrate;
+pub mod layered;
 pub mod model;
 pub mod paths;
 pub mod storage;

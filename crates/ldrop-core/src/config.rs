@@ -25,6 +25,15 @@ pub enum ConfigError {
 }
 
 string_enum!(
+    /// What peers show us as.
+    DeviceForm ("device type") {
+        Laptop => "laptop",
+        Tablet => "tablet",
+        Phone => "phone",
+    }
+);
+
+string_enum!(
     AirDropLink ("airdrop link") {
         Auto => "auto",
         Awdl => "awdl",
@@ -44,6 +53,8 @@ string_enum!(
 pub struct Config {
     /// Empty = pretty hostname.
     pub device_name: String,
+    /// Picks the icon peers show.
+    pub device_type: DeviceForm,
     /// Empty = XDG download dir.
     pub download_dir: String,
     pub visibility_timeout_secs: u32,
@@ -110,6 +121,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             device_name: String::new(),
+            device_type: DeviceForm::Laptop,
             download_dir: String::new(),
             visibility_timeout_secs: 600,
             quickshare: QuickShareConfig::default(),

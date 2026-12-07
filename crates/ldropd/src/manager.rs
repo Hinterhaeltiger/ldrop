@@ -201,9 +201,10 @@ impl Manager {
 
 impl Manager {
     fn write_config(&self, key: &str, value: &str) -> zbus::fdo::Result<()> {
-        let config =
-            config::set(&self.s.paths.config_file, key, value).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
-        self.s.state().config = config;
+        let failed = |e: config::ConfigError| zbus::fdo::Error::Failed(e.to_string());
+        config::set(&self.s.paths.config_file, key, value).map_err(failed)?;
+        let loaded = self.s.paths.load_config().map_err(failed)?;
+        self.s.state().config = loaded.config;
         Ok(())
     }
 

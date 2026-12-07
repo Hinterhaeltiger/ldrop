@@ -135,6 +135,9 @@ ldrop send --to "Pixel 9" photo.jpg   # send files; or --text "hi", --url https:
 ldrop-tui                             # all of it in a terminal interface
 ```
 
+A system can ship defaults in `/etc/xdg/ldrop/config.toml`; what the user sets wins, key by
+key. `device_type` (`laptop`, `tablet` or `phone`) picks the icon phones show.
+
 Received files go to your XDG download folder (`ldrop config set download_dir …` to change
 it). Logging: `LDROP_LOG=debug`, or for the service, `journalctl --user -u ldropd`.
 

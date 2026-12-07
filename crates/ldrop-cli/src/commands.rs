@@ -192,7 +192,7 @@ pub async fn clear_history() -> CmdResult {
 
 pub fn config_get(key: Option<&str>) -> CmdResult {
     let paths = Paths::from_env();
-    let loaded = config::load(&paths.config_file)?;
+    let loaded = paths.load_config()?;
     for w in &loaded.warnings {
         eprintln!("warning: {w}");
     }

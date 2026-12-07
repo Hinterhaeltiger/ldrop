@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
+use ldrop_core::config::DeviceForm;
 use ldrop_core::paths::resolve_download_dir;
 use ldrop_core::storage::{self, Staging, sanitize_name};
 use ldrop_core::time::now_us;
@@ -259,7 +260,7 @@ async fn follow_visibility(s: Arc<Shared>) {
         let shown = qs.own_endpoint().is_some();
         if visible && !shown {
             let id = EndpointId::random();
-            let info = EndpointInfo::visible(&s.device_name(), DeviceType::Laptop);
+            let info = EndpointInfo::visible(&s.device_name(), device_type(&s));
             let mdns = match &qs.lan {
                 Some(lan) if uses(&s, Medium::Lan) => {
                     match lan.mdns.publish(
@@ -546,6 +547,15 @@ fn has_room(dir: &Path, bytes: u64) -> bool {
     storage::has_room(existing, bytes).unwrap_or(true)
 }
 
+/// What we tell peers we are.
+fn device_type(s: &Shared) -> DeviceType {
+    match s.state().config.device_type {
+        DeviceForm::Laptop => DeviceType::Laptop,
+        DeviceForm::Tablet => DeviceType::Tablet,
+        DeviceForm::Phone => DeviceType::Phone,
+    }
+}
+
 fn kind(t: DeviceType) -> DeviceKind {
     match t {
         DeviceType::Phone | DeviceType::Foldable => DeviceKind::Phone,
@@ -809,7 +819,7 @@ async fn run_outgoing(
         Err(e) => return fail(&s, id, format!("cannot connect: {e}")).await,
     };
     let local =
-        LocalEndpoint { id: EndpointId::random(), info: EndpointInfo::visible(&s.device_name(), DeviceType::Laptop) };
+        LocalEndpoint { id: EndpointId::random(), info: EndpointInfo::visible(&s.device_name(), device_type(&s)) };
     let (tx, mut rx) = mpsc::channel(16);
     let events = async {
         while let Some(event) = rx.recv().await {

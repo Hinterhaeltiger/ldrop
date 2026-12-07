@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 pub struct Paths {
     /// `$XDG_CONFIG_HOME/ldrop/config.toml`
     pub config_file: PathBuf,
+    /// Defaults shipped by the system, under `config_file`: `ldrop/config.toml` in the first
+    /// of `$XDG_CONFIG_DIRS` (`/etc/xdg`).
+    pub system_config_file: PathBuf,
     /// `$XDG_STATE_HOME/ldrop`
     pub state_dir: PathBuf,
 }
@@ -16,12 +19,25 @@ impl Paths {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         let config = dirs::config_dir().unwrap_or_else(|| home.join(".config"));
         let state = dirs::state_dir().unwrap_or_else(|| home.join(".local/state"));
-        Paths::under(&config, &state)
+        let dirs = std::env::var_os("XDG_CONFIG_DIRS");
+        let system = dirs
+            .and_then(|d| std::env::split_paths(&d).find(|p| p.is_absolute()))
+            .unwrap_or_else(|| PathBuf::from("/etc/xdg"));
+        Paths { system_config_file: system.join("ldrop/config.toml"), ..Paths::under(&config, &state) }
     }
 
     /// Paths rooted at explicit config and state base directories.
     pub fn under(config_home: &Path, state_home: &Path) -> Self {
-        Paths { config_file: config_home.join("ldrop/config.toml"), state_dir: state_home.join("ldrop") }
+        Paths {
+            config_file: config_home.join("ldrop/config.toml"),
+            system_config_file: config_home.join("ldrop/system.toml"),
+            state_dir: state_home.join("ldrop"),
+        }
+    }
+
+    /// The effective config: the user's file over the system's defaults.
+    pub fn load_config(&self) -> Result<crate::config::Loaded, crate::config::ConfigError> {
+        crate::layered::load(&self.system_config_file, &self.config_file)
     }
 
     pub fn history_file(&self) -> PathBuf {

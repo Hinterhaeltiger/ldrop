@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
 use ldrop_core::capabilities::DoctorReport;
-use ldrop_core::config::{self, Config};
+use ldrop_core::config::Config;
 use ldrop_core::history::History;
 use ldrop_core::hostname::default_device_name;
 use ldrop_core::paths::{Paths, resolve_download_dir};
@@ -79,7 +79,7 @@ pub struct SessionReg {
 
 impl Shared {
     pub fn new(conn: Connection, opts: Options) -> Arc<Self> {
-        let config = match config::load(&opts.paths.config_file) {
+        let config = match opts.paths.load_config() {
             Ok(loaded) => {
                 for w in &loaded.warnings {
                     tracing::warn!("{w}");
