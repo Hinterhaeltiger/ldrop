@@ -31,6 +31,10 @@
     <method name="Accept">
       <arg name="transfer" type="o" direction="in" />
     </method>
+    <method name="AcceptInto">
+      <arg name="transfer" type="o" direction="in" />
+      <arg name="directory" type="s" direction="in" />
+    </method>
     <method name="Reject">
       <arg name="transfer" type="o" direction="in" />
     </method>

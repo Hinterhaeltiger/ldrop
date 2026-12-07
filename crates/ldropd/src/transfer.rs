@@ -2,6 +2,7 @@
 //! Transfer objects (`/org/ldrop/Ldrop1/transfer/N`, SPEC §9, §10) and the finished-transfer
 //! history behind `ListTransfers`.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -40,6 +41,8 @@ pub struct TransferRecord {
     pub props: TransferProps,
     /// Resolved by `Manager.Accept`/`Reject` while a prompt is pending.
     pub decision: Option<oneshot::Sender<bool>>,
+    /// Where `Manager.AcceptInto` wants the files, instead of the download directory.
+    pub destination: Option<PathBuf>,
     pub cancel: CancellationToken,
     last_progress_emit: Option<Instant>,
 }
@@ -63,6 +66,7 @@ impl TransferRecord {
                 preview_mime: String::new(),
             },
             decision: None,
+            destination: None,
             cancel: CancellationToken::new(),
             last_progress_emit: None,
         }

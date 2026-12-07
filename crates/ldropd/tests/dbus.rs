@@ -355,6 +355,20 @@ async fn agent_channel_expires_when_answered_elsewhere() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn accept_into_needs_a_directory() {
+    let h = harness!("");
+    let client = h.client().await;
+    let manager = ldrop_client::proxies::ManagerProxy::new(client.connection()).await.unwrap();
+    let t = inject(&client, "Pixel 9", "android", &["a.jpg"]).await;
+    for bad in ["relative", "/does/not/exist"] {
+        assert!(manager.accept_into(&t.path.as_ref(), bad).await.is_err(), "{bad}");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    manager.accept_into(&t.path.as_ref(), dir.path().to_str().unwrap()).await.unwrap();
+    assert_eq!(finish(&client, &t).await.state, TransferState::Completed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn unanswered_request_times_out() {
     let h = harness!("[quickshare]\nprompt_timeout_secs = 5\n");
     let client = h.client().await;

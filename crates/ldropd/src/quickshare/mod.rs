@@ -407,7 +407,17 @@ impl Incoming {
 
         let decision = consent::ask(&self.s, id, reply.closed()).await;
         drop(slot);
+        let chosen = self.s.state().transfers.get(&id).and_then(|r| r.destination.clone());
+        let dir = chosen.unwrap_or(dir);
         match decision {
+            Decision::Accept if !has_room(&dir, offer.total_size()) => {
+                let _ = reply.send(Answer::Reject(RejectReason::NotEnoughSpace));
+                transfer::update(&self.s, id, |p| {
+                    p.state = TransferState::Rejected;
+                    p.error = format!("not enough free space in {}", dir.display());
+                })
+                .await;
+            }
             Decision::Accept => match Staging::create(&dir) {
                 Ok(staging) => {
                     let _ = reply.send(Answer::Accept { staging: staging.path().to_owned() });

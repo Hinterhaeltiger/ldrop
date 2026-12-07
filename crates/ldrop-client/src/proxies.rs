@@ -88,6 +88,7 @@ pub trait Manager {
     fn unregister_agent(&self, agent: &ObjectPath<'_>) -> Result<()>;
     fn list_transfers(&self) -> Result<Vec<OwnedObjectPath>>;
     fn clear_history(&self) -> Result<()>;
+    fn accept_into(&self, transfer: &ObjectPath<'_>, directory: &str) -> Result<()>;
 
     #[zbus(signal)]
     fn incoming_request(&self, transfer: ObjectPath<'_>) -> zbus::Result<()>;

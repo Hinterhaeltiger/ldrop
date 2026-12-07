@@ -150,6 +150,19 @@ impl Manager {
         self.decide(&transfer, true)
     }
 
+    /// `Accept`, saving this transfer's files into `directory` instead of `DownloadDir`.
+    async fn accept_into(&self, transfer: ObjectPath<'_>, directory: &str) -> Result<()> {
+        let dir = Path::new(directory);
+        if !dir.is_absolute() || !dir.is_dir() {
+            return Err(Error::Failed(format!("{directory} is not a directory")));
+        }
+        let id = transfer_id(&transfer)?;
+        if let Some(rec) = self.s.state().transfers.get_mut(&id) {
+            rec.destination = Some(dir.to_owned());
+        }
+        self.decide(&transfer, true)
+    }
+
     async fn reject(&self, transfer: ObjectPath<'_>) -> Result<()> {
         self.decide(&transfer, false)
     }
