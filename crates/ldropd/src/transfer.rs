@@ -46,7 +46,7 @@ pub struct TransferRecord {
 
 impl TransferRecord {
     pub fn new(direction: Direction, state: TransferState, peer: Peer, items: Vec<Item>) -> Self {
-        let bytes_total = items.iter().map(|i| i.size).sum();
+        let bytes_total = items.iter().map(|i| i.size).fold(0, u64::saturating_add);
         TransferRecord {
             props: TransferProps {
                 direction,

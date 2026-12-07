@@ -42,7 +42,9 @@ pub struct Offer {
 impl Offer {
     /// Bytes that will arrive: files plus text payloads.
     pub fn total_size(&self) -> u64 {
-        self.files.iter().map(|f| f.size).chain(self.texts.iter().map(|t| t.size)).sum()
+        let sizes = self.files.iter().map(|f| f.size).chain(self.texts.iter().map(|t| t.size));
+        // Sizes come from the peer: saturate, so a huge offer cannot wrap around to a small one.
+        sizes.fold(0, u64::saturating_add)
     }
 }
 
@@ -359,6 +361,23 @@ mod tests {
 
     fn file(id: i64, size: i64) -> FileMetadata {
         FileMetadata { payload_id: Some(id), size: Some(size), name: Some("a.txt".into()), ..Default::default() }
+    }
+
+    #[test]
+    fn huge_announced_sizes_do_not_wrap() {
+        let intro = IntroductionFrame {
+            file_metadata: vec![file(1, i64::MAX), file(2, i64::MAX), file(3, i64::MAX)],
+            ..Default::default()
+        };
+        let files = plan(intro).unwrap().offer_files;
+        let peer = RemoteEndpoint {
+            id: crate::EndpointId::random(),
+            info: crate::EndpointInfo::visible("x", crate::DeviceType::Phone),
+            endpoint_name: None,
+            links: Default::default(),
+        };
+        let offer = Offer { peer, pin: String::new(), files, texts: Vec::new(), wifi: Vec::new() };
+        assert_eq!(offer.total_size(), u64::MAX);
     }
 
     #[test]
