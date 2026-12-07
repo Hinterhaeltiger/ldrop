@@ -57,6 +57,10 @@ pub async fn start(conn: &Connection, opts: Options) -> anyhow::Result<Arc<Share
 /// Runs the daemon on the session bus until SIGINT/SIGTERM or the bus goes away.
 pub async fn run(opts: Options) -> anyhow::Result<()> {
     let conn = Connection::session().await.context("cannot connect to the session bus")?;
+    // Before `start`: that puts the Bluetooth adapter back as after a crash, which would hide a
+    // daemon that is already running.
+    let running = DBusProxy::new(&conn).await?.name_has_owner(BUS_NAME.try_into()?).await?;
+    anyhow::ensure!(!running, "ldropd is already running");
     let shared = start(&conn, opts).await?;
     conn.request_name(BUS_NAME).await.with_context(|| format!("cannot own {BUS_NAME}; is ldropd already running?"))?;
     tracing::info!("ldropd ready on {BUS_NAME}");
