@@ -12,6 +12,7 @@ mod sim;
 mod state;
 mod transfer;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -19,6 +20,7 @@ use anyhow::Context;
 use futures_util::StreamExt;
 use ldrop_core::config;
 use ldrop_core::dbus::{BUS_NAME, ROOT_PATH};
+use ldrop_core::storage::remove_stale_staging;
 use zbus::fdo::{DBusProxy, ObjectManager};
 use zbus::{Connection, MatchRule, MessageStream};
 
@@ -63,6 +65,8 @@ pub async fn run(opts: Options) -> anyhow::Result<()> {
     anyhow::ensure!(!running, "ldropd is already running");
     let shared = start(&conn, opts).await?;
     conn.request_name(BUS_NAME).await.with_context(|| format!("cannot own {BUS_NAME}; is ldropd already running?"))?;
+    // Ours is the only instance now, and nobody is visible yet: nothing is being received.
+    remove_stale_staging(Path::new(&shared.download_dir()));
     tracing::info!("ldropd ready on {BUS_NAME}");
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

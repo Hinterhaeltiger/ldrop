@@ -14,6 +14,9 @@ const MAX_NAME_LEN: usize = 255 - 7;
 const MAX_EXTENSION_LEN: usize = 16;
 const MAX_DUPLICATES: u32 = 9999;
 const FALLBACK_NAME: &str = "file";
+const STAGING_PREFIX: &str = ".ldrop-";
+/// Random characters `tempfile` appends to the prefix.
+const STAGING_SUFFIX_LEN: usize = 6;
 
 /// A safe, flat file name for whatever a peer sent: the last path component, without
 /// control characters, never `.`/`..`/empty, at most [`MAX_NAME_LEN`] bytes with the
@@ -66,12 +69,30 @@ impl Staging {
     /// Creates the download directory if needed, then `.ldrop-XXXXXX` inside it.
     pub fn create(download_dir: &Path) -> io::Result<Self> {
         std::fs::create_dir_all(download_dir)?;
-        let dir = tempfile::Builder::new().prefix(".ldrop-").tempdir_in(download_dir)?;
+        let dir = tempfile::Builder::new().prefix(STAGING_PREFIX).tempdir_in(download_dir)?;
         Ok(Staging { dir })
     }
 
     pub fn path(&self) -> &Path {
         self.dir.path()
+    }
+}
+
+/// Removes staging directories left by a run that was killed or lost power. Only call this
+/// while no transfer can be running.
+pub fn remove_stale_staging(download_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(download_dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let ours = name.to_str().and_then(|n| n.strip_prefix(STAGING_PREFIX)).is_some_and(|suffix| {
+            suffix.len() == STAGING_SUFFIX_LEN && suffix.bytes().all(|b| b.is_ascii_alphanumeric())
+        });
+        // `file_type` does not follow links.
+        if ours && entry.file_type().is_ok_and(|t| t.is_dir()) {
+            if let Err(e) = std::fs::remove_dir_all(entry.path()) {
+                tracing::warn!("cannot remove {}: {e}", entry.path().display());
+            }
+        }
     }
 }
 
@@ -188,6 +209,23 @@ mod tests {
         let staging_dir = staging.path().to_owned();
         drop(staging);
         assert!(!staging_dir.exists(), "staging is removed with leftovers");
+    }
+
+    #[test]
+    fn stale_staging_is_removed_and_nothing_else() {
+        let downloads = tempfile::tempdir().unwrap();
+        let stale = Staging::create(downloads.path()).unwrap();
+        std::fs::write(stale.path().join("0"), "partial").unwrap();
+        let path = stale.path().to_owned();
+        // As if the process died: the directory is never dropped.
+        std::mem::forget(stale);
+        std::fs::create_dir(downloads.path().join(".ldrop-notes")).unwrap();
+        std::fs::write(downloads.path().join(".ldrop-abc123"), "a file").unwrap();
+
+        remove_stale_staging(downloads.path());
+        assert!(!path.exists());
+        assert!(downloads.path().join(".ldrop-notes").exists());
+        assert!(downloads.path().join(".ldrop-abc123").exists());
     }
 
     #[test]
